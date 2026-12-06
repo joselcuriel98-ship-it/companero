@@ -94,6 +94,7 @@ h2{margin:16px 0 8px;font:600 14px/20px var(--font-sans);color:var(--color-text-
 .b i{color:var(--color-text-muted)}.u i{color:var(--color-on-bubble-user);opacity:.8}
 .tb{display:flex;gap:4px;flex-wrap:wrap}.tb.r{justify-content:flex-end}.tb button{min-height:40px;padding:0 12px;font-size:14px}
 .chk{display:flex;align-items:center;gap:12px;min-height:56px;margin:0;color:var(--color-text);font-size:16px}.chk input{width:24px;min-height:24px;flex:none}.chk .av{width:40px;height:40px}
+header>.av,header>.st{flex:none}header>.av{width:36px;height:36px;font-size:14px}
 </style></head><body><div id="app"></div>
 <script>
 const $=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,v]of Object.entries(a))x.startsWith('on')?e.addEventListener(x.slice(2),v):x==='class'?e.className=v:x.includes('-')?e.setAttribute(x,v):e[x]=v;e.append(...k);return e};
@@ -107,15 +108,18 @@ migrate();
 const cn=ch=>ch.ids.map(i=>S.chars.find(c=>c.id===i)).filter(Boolean);
 const title=ch=>ch.name||cn(ch).map(c=>c.name).join(', ')||'Chat';
 const av=c=>$('span',{class:'av'},c.img?$('img',{src:c.img,alt:''}):(c.name[0]?.toUpperCase()||'?'));
+const snap=(ch,name)=>{(ch.saves=ch.saves||[]).push({id:uid(),name,at:Date.now(),msgs:JSON.parse(JSON.stringify(ch.msgs)),mem:S.mem[ch.id]?JSON.parse(JSON.stringify(S.mem[ch.id])):null})};
+const auto=ch=>{const l=ch.msgs.at(-1);if(l&&!(ch.saves||[]).some(s=>s.msgs.length===ch.msgs.length&&s.msgs.at(-1)?.t===l.t))snap(ch,'Auto '+new Date().toLocaleString())};
+const chatAv=ch=>ch.img?$('span',{class:'av'},$('img',{src:ch.img,alt:''})):$('span',{class:'st'},...cn(ch).slice(0,3).map(av));
 const fmt=t=>t.split(/(\*[^*]+\*)/).filter(Boolean).map(p=>/^\*[^*]+\*$/.test(p)?$('i',{},p.slice(1,-1)):p);
 let view={n:'list'},abort=null;
 const go=v=>{view=v;render()};
 function shell(title,back,body,right){const h=$('header',{},back?$('button',{class:'g','aria-label':'Atrás',onclick:back},'←'):'',$('h1',{},title),right||'');return[h,body]}
-function render(){const a=document.getElementById('app');a.replaceChildren(...({list:vList,edit:vEdit,chat:vChat,cfg:vCfg,pick:vPick}[view.n])())}
+function render(){const a=document.getElementById('app');a.replaceChildren(...({list:vList,edit:vEdit,chat:vChat,cfg:vCfg,pick:vPick,cset:vCset}[view.n])())}
 function vList(){const m=$('main');
  m.append($('h2',{},'Chats'));
  if(!S.chats.length)m.append($('p',{class:'empty'},'Aún no tienes chats.'));
- S.chats.slice().reverse().forEach(ch=>{const cs=cn(ch),l=ch.msgs.at(-1);m.append($('button',{class:'card',onclick:()=>go({n:'chat',id:ch.id})},$('span',{class:'st'},...cs.slice(0,3).map(av)),$('span',{},title(ch),$('small',{},l?l.t.replace(/\*/g,'').slice(0,60):'Sin mensajes'))))});
+ S.chats.slice().reverse().forEach(ch=>{const cs=cn(ch),l=ch.msgs.at(-1);m.append($('button',{class:'card',onclick:()=>go({n:'chat',id:ch.id})},chatAv(ch),$('span',{},title(ch),$('small',{},l?l.t.replace(/\*/g,'').slice(0,60):'Sin mensajes'))))});
  m.append($('div',{class:'row'},$('button',{class:'p',onclick:()=>go({n:'pick'})},'Nuevo chat')),$('h2',{},'Personajes'));
  S.chars.forEach(c=>m.append($('button',{class:'card',onclick:()=>go({n:'edit',id:c.id})},av(c),$('span',{},c.name,$('small',{},c.bio||'Sin descripción')))));
  m.append($('div',{class:'row'},$('button',{onclick:()=>go({n:'edit'})},'Crear personaje')));
@@ -150,9 +154,29 @@ function vCfg(){const m=$('main'),c=S.cfg;
  m.append(o,$('div',{class:'row'},$('button',{onclick:()=>{const a=$('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'companero-copia.json'});a.click()}},'Exportar copia'),$('button',{onclick:()=>imp.click()},'Importar copia')),imp,
   $('p',{class:'note'},'Los datos viven en el navegador. Haz copias de vez en cuando: si borras los datos del sitio, se pierden.'));
  return shell('Ajustes',()=>go({n:'list'}),m)}
+function vCset(){const ch=S.chats.find(x=>x.id===view.id);if(!ch)return vList();const m=$('main');
+ const pick=(key,w,h,q)=>$('input',{type:'file',accept:'image/*',hidden:true,onchange:e=>{const fl=e.target.files[0];if(!fl)return;const im=new Image();im.onload=()=>{const cv=document.createElement('canvas');cv.width=w;cv.height=h;const k=Math.max(w/im.width,h/im.height),iw=im.width*k,ih=im.height*k;cv.getContext('2d').drawImage(im,(w-iw)/2,(h-ih)/2,iw,ih);ch[key]=cv.toDataURL('image/jpeg',q);save();render()};im.src=URL.createObjectURL(fl)}});
+ const f1=pick('img',256,256,.8),f2=pick('bg',540,960,.6);
+ const bgp=$('span',{style:'flex:none;width:36px;height:64px;border-radius:8px;background-color:var(--color-surface-raised)'});
+ if(ch.bg)Object.assign(bgp.style,{backgroundImage:`url("${ch.bg}")`,backgroundSize:'cover'});
+ const row=(...k)=>$('div',{style:'display:flex;gap:8px;align-items:center'},...k);
+ m.append($('label',{htmlFor:'cn'},'Nombre del chat'),$('input',{id:'cn',value:ch.name||'',placeholder:title(ch),onchange:e=>{ch.name=e.target.value.trim();save()}}),
+  $('h2',{},'Foto de perfil del chat'),row(chatAv(ch),$('button',{onclick:()=>f1.click()},'Elegir'),$('button',{class:'g',onclick:()=>{delete ch.img;save();render()}},'Quitar')),
+  $('h2',{},'Fondo del chat'),row(bgp,$('button',{onclick:()=>f2.click()},'Elegir'),$('button',{class:'g',onclick:()=>{delete ch.bg;save();render()}},'Quitar')),f1,f2,
+  $('div',{class:'row'},$('button',{onclick:()=>go({n:'pick',id:ch.id})},'Personajes del chat')),
+  $('h2',{},'Puntos de guardado'));
+ const sn=$('input',{placeholder:'Nombre, p. ej. Historia 1'});
+ m.append(sn,$('div',{class:'row'},$('button',{class:'p',onclick:()=>{const n=sn.value.trim();if(!n)return alert('Ponle un nombre al punto.');snap(ch,n);save();render()}},'Guardar aquí')));
+ (ch.saves||[]).slice().reverse().forEach(s=>m.append($('div',{class:'card'},$('span',{style:'flex:1'},s.name,$('small',{},new Date(s.at).toLocaleString()+' · '+s.msgs.length+' mensajes')),
+  $('button',{onclick:()=>{if(!confirm('¿Cargar "'+s.name+'"? Lo actual se guarda antes como Auto.'))return;auto(ch);ch.msgs=JSON.parse(JSON.stringify(s.msgs));if(s.mem)S.mem[ch.id]=JSON.parse(JSON.stringify(s.mem));else delete S.mem[ch.id];save();go({n:'chat',id:ch.id})}},'Cargar'),
+  $('button',{class:'d','aria-label':'Borrar punto',onclick:()=>{if(confirm('¿Borrar este punto de guardado?')){ch.saves=ch.saves.filter(x=>x!==s);save();render()}}},'🗑'))));
+ m.append($('div',{class:'row'},$('button',{onclick:()=>{if(!confirm('¿Empezar una historia nueva? Lo actual se guarda antes como Auto.'))return;auto(ch);ch.msgs=[];cn(ch).forEach(c=>c.greeting&&ch.msgs.push({r:'assistant',t:c.greeting,c:c.id}));delete S.mem[ch.id];save();go({n:'chat',id:ch.id})}},'Empezar historia nueva')),
+  $('div',{class:'row'},$('button',{class:'d',onclick:()=>{if(confirm('¿Borrar este chat y sus puntos de guardado? No se puede deshacer.')){S.chats=S.chats.filter(x=>x!==ch);delete S.mem[ch.id];save();go({n:'list'})}}},'Borrar chat')));
+ return shell('Ajustes del chat',()=>go({n:'chat',id:ch.id}),m)}
 function vChat(){const ch=S.chats.find(x=>x.id===view.id);if(!ch)return vList();
  const cs=cn(ch),msgs=ch.msgs,mem=S.mem;let open=-1,editing=-1;
  const m=$('main'),box=$('div',{id:'msgs'});m.append(box);
+ if(ch.bg)Object.assign(m.style,{backgroundImage:`linear-gradient(rgba(14,15,19,.6),rgba(14,15,19,.6)),url("${ch.bg}")`,backgroundSize:'cover',backgroundPosition:'center'});
  const ta=$('textarea',{rows:1,placeholder:'Escribe un mensaje. Usa *asteriscos* para acciones','aria-label':'Mensaje'});
  const btn=$('button',{class:'p','aria-label':'Enviar'},'➤');
  const stop=()=>{abort?.abort();abort=null;btn.textContent='➤';btn.setAttribute('aria-label','Enviar')};
@@ -185,8 +209,9 @@ function vChat(){const ch=S.chats.find(x=>x.id===view.id);if(!ch)return vList();
  const mic=SR?$('button',{'aria-label':'Dictar',onclick:()=>{const r=new SR();r.lang=navigator.language;r.onresult=e=>{ta.value+=(ta.value?' ':'')+e.results[0][0].transcript};r.onend=()=>mic.textContent='🎤';mic.textContent='●';r.start()}},'🎤'):'';
  const undo=$('button',{class:'g','aria-label':'Quitar el último mensaje',onclick:()=>{if(abort||!msgs.length)return;msgs.pop();open=-1;save();draw()}},'↩');
  const tts=$('button',{class:'g','aria-label':'Leer respuestas en voz alta',onclick:()=>{S.cfg.tts=!S.cfg.tts;tts.textContent=S.cfg.tts?'🔊':'🔇';if(!S.cfg.tts)speechSynthesis?.cancel();save()}},S.cfg.tts?'🔊':'🔇');
- const del=$('button',{class:'g','aria-label':'Más',onclick:()=>{const a=prompt('1 = personajes y nombre del chat, 2 = borrar este chat');if(a==='1')go({n:'pick',id:ch.id});if(a==='2'&&confirm('¿Borrar el chat entero?')){S.chats=S.chats.filter(x=>x!==ch);delete mem[ch.id];save();go({n:'list'})}}},'⋮');
+ const del=$('button',{class:'g','aria-label':'Ajustes del chat',onclick:()=>go({n:'cset',id:ch.id})},'⋮');
  const[h]=shell(title(ch),()=>go({n:'list'}),m,$('span',{},undo,tts,del));
+ h.insertBefore(chatAv(ch),h.querySelector('h1'));
  draw();return[h,m,$('div',{class:'comp'},mic,ta,btn)]}
 render();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
